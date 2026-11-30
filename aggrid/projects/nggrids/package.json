@@ -1,13 +1,15 @@
 {
   "name": "@servoy/nggrids",
+  "exports": {
+    ".": "./src/public-api.ts"
+  },
   "version": "2026.9.3-pre",
   "dependencies": {
     "@angular/cdk": "^22",
     "@ng-bootstrap/ng-bootstrap": "^21",
     "@popperjs/core": "<3",
     "@eonasdan/tempus-dominus": "<6.11.0",
-    "bootstrap": "<6",
-    "tslib": "*"
+    "bootstrap": "<6"
   },
   "license": "MIT",
   "repository": {

@@ -9,21 +9,32 @@
     "@servoy/nggrids": {
       "projectType": "library",
       "root": "projects/nggrids",
-      "sourceRoot": "projects/nggrids/src",
+      "sourceRoot": "projects/nggrids",
       "prefix": "lib",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
           "options": {
             "tsConfig": "projects/nggrids/tsconfig.lib.json",
-            "project": "projects/nggrids/ng-package.json"
+            "outputPath": "dist/servoy/nggrids",
+            "assets": [
+              "projects/nggrids/assets"
+            ],
+            "allowedNonPeerDependencies": [
+              "@eonasdan/tempus-dominus",
+              "@ng-bootstrap/ng-bootstrap",
+              "@popperjs/core",
+              "@angular/cdk",
+              "bootstrap",
+              "lodash-es"
+            ]
           },
           "configurations": {
             "production": {
               "tsConfig": "projects/nggrids/tsconfig.lib.prod.json"
             },
             "development": {
-              "tsConfig": "projects/nggrids/tsconfig.lib.json"
+              "compilationMode": "full"
             }
           }
         },
