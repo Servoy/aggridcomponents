@@ -4492,6 +4492,8 @@ export class DataGrid extends NGGridDirective {
 
 		// Persist the state of an expanded row
 		for (const key of groupKeys) {
+			// inline check on the key itself (also what CodeQL recognizes as a guard)
+			if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
 			if (!Object.prototype.hasOwnProperty.call(node, key) || !node[key]) {
 				node[key] = {}
 			}
@@ -4533,7 +4535,9 @@ export class DataGrid extends NGGridDirective {
 		}
 
 		// remove the node
-		delete node[groupKeys[groupKeys.length - 1]];
+		const lastKey = groupKeys[groupKeys.length - 1];
+		if (lastKey === '__proto__' || lastKey === 'constructor' || lastKey === 'prototype') return;
+		delete node[lastKey];
 
 		this._internalExpandedStateChange.emit(_internalExpandedState);
 	}
