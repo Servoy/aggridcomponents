@@ -17,7 +17,7 @@ import { TextEditor } from '../editors/texteditor';
 import { TypeaheadEditor } from '../editors/typeaheadeditor';
 import { RadioFilter } from '../filters/radiofilter';
 import { ValuelistFilter } from '../filters/valuelistfilter';
-import { ColumnsAutoSizingOn, DragTransferData, getMediaImageCellTag, GRID_EVENT_TYPES, IconConfig, JSDNDEvent, MainMenuItemsConfig, NGGridDirective, ToolPanelConfig } from '../nggrid';
+import { ColumnsAutoSizingOn, DragTransferData, getImageCellTag, getMediaImageCellTag, GRID_EVENT_TYPES, isUnsafeObjectKey, IconConfig, JSDNDEvent, MainMenuItemsConfig, NGGridDirective, ToolPanelConfig } from '../nggrid';
 
 import { BlankLoadingCellRendrer } from './renderers/blankloadingcellrenderer';
 import { DetailFormRenderer } from './detailformrenderer';
@@ -2424,7 +2424,7 @@ export class DataGrid extends NGGridDirective {
 			} else if (col != null && showAs === 'sanitizedHtml') {
 				value = this.sanitizer.sanitize(SecurityContext.HTML, value && value.displayValue !== undefined ? value.displayValue : value);
 			} else if (value && value.contentType && value.contentType.indexOf('image/') === 0 && value.url) {
-				value = '<img class="ag-table-image-cell" src="' + value.url + '">';
+				value = getImageCellTag(value.url);
 			} else {
 				const mediaImageTag = getMediaImageCellTag(value, this.servoyService);
 				if (mediaImageTag !== null) {
@@ -4487,9 +4487,12 @@ export class DataGrid extends NGGridDirective {
 		const _internalExpandedStateUpdated = Object.assign({}, _internalExpandedState);
 		let node = _internalExpandedStateUpdated;
 
+		// a group value like '__proto__' would pollute Object.prototype, don't persist it
+		if (groupKeys.some(isUnsafeObjectKey)) return;
+
 		// Persist the state of an expanded row
 		for (const key of groupKeys) {
-			if (!node[key]) {
+			if (!Object.prototype.hasOwnProperty.call(node, key) || !node[key]) {
 				node[key] = {}
 			}
 
@@ -4517,6 +4520,9 @@ export class DataGrid extends NGGridDirective {
 
 		// search for the group key node
 		let node = _internalExpandedState;
+		if (groupKeys.some(isUnsafeObjectKey)) {
+			return;
+		}
 		for (let i = 0; i < groupKeys.length - 1; i++) {
 			const key = groupKeys[i];
 			node = node[key] as { [key: string]: unknown; }

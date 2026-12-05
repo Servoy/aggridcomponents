@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ServoyPublicService } from '@servoy/public';
-import { getMediaImageCellTag } from './nggrid';
+import { getImageCellTag, getMediaImageCellTag } from './nggrid';
 
 /**
  * SVY-21452: a media dataprovider that holds a Servoy media string should render as an
@@ -40,7 +40,8 @@ describe('getMediaImageCellTag (SVY-21452)', () => {
         expect(getMediaImageCellTag('media:///bar.JPG', service))
             .toBe('<img class="ag-table-image-cell" src="resources/fs/mySolution/bar.JPG">');
         expect(getMediaImageCellTag('media:///baz.png?width=10&height=10', service))
-            .toBe('<img class="ag-table-image-cell" src="resources/fs/mySolution/baz.png?width=10&height=10">');
+            // the & is html-escaped in the attribute, the browser decodes it back to the same url
+            .toBe('<img class="ag-table-image-cell" src="resources/fs/mySolution/baz.png?width=10&amp;height=10">');
     });
 
     it('accepts all supported image extensions', () => {
@@ -68,6 +69,16 @@ describe('getMediaImageCellTag (SVY-21452)', () => {
         expect(getMediaImageCellTag(42, service)).toBeNull();
         expect(getMediaImageCellTag(null, service)).toBeNull();
         expect(getMediaImageCellTag(undefined, service)).toBeNull();
+    });
+
+    it('escapes the url so a value cannot break out of the src attribute', () => {
+        const service = makeService();
+        const tag = getMediaImageCellTag('resources/fs/x" onerror="alert(1)<b>\'.png', service);
+        expect(tag).toBe('<img class="ag-table-image-cell" src="resources/fs/x&quot; onerror=&quot;alert(1)&lt;b&gt;&#39;.png">');
+    });
+
+    it('getImageCellTag escapes the url of an image media value', () => {
+        expect(getImageCellTag('a.png?x=1&y="2"')).toBe('<img class="ag-table-image-cell" src="a.png?x=1&amp;y=&quot;2&quot;">');
     });
 
     it('returns null when the service cannot resolve a url', () => {

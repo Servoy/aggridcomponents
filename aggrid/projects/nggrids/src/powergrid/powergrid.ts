@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Inject, Renderer2, SecurityContext,
 import { AgGridModule } from 'ag-grid-angular';
 import { FormattingService, ICustomArray, ServoyPublicService, PopupStateService, ServoyPublicModule } from '@servoy/public';
 import { LoggerFactory } from '@servoy/public';
-import { ColumnsAutoSizingOn, dataproviderToLowerCase, DragTransferData, getMediaImageCellTag, GRID_EVENT_TYPES, IconConfig, JSDNDEvent, MainMenuItemsConfig, NGGridDirective, ToolPanelConfig } from '../nggrid';
+import { ColumnsAutoSizingOn, dataproviderToLowerCase, DragTransferData, getImageCellTag, getMediaImageCellTag, GRID_EVENT_TYPES, isUnsafeObjectKey, IconConfig, JSDNDEvent, MainMenuItemsConfig, NGGridDirective, ToolPanelConfig } from '../nggrid';
 import { DatePicker } from '../editors/datepicker';
 import { FormEditor } from '../editors/formeditor';
 import { TextEditor } from '../editors/texteditor';
@@ -1881,9 +1881,12 @@ export class PowerGrid extends NGGridDirective {
 
         let node = _internalExpandedState;
 
+        // a group value like '__proto__' would pollute Object.prototype, don't persist it
+        if (groupKeys.some(isUnsafeObjectKey)) return;
+
         // Persist the state of an expanded row
         for (const key of groupKeys) {
-            if (!node[key]) {
+            if (!Object.prototype.hasOwnProperty.call(node, key) || !node[key]) {
                 node[key] = new Object();
             }
 
@@ -1907,6 +1910,9 @@ export class PowerGrid extends NGGridDirective {
         }
 
         // search for the sub-group node if groupKeys with multiple levels
+        if (groupKeys.some(isUnsafeObjectKey)) {
+            return;
+        }
         let node = _internalExpandedState;
         for (let i = 0; i < groupKeys.length - 1; i++) {
             let key = groupKeys[i];
@@ -2148,7 +2154,7 @@ export class PowerGrid extends NGGridDirective {
             } else if (column != null && column.showAs === 'sanitizedHtml') {
                 value = this.sanitizer.sanitize(SecurityContext.HTML, value && value.displayValue !== undefined ? value.displayValue : value);
             } else if (value && value.contentType && value.contentType.indexOf('image/') === 0 && value.url) {
-                value = '<img class="ag-table-image-cell" src="' + value.url + '">';
+                value = getImageCellTag(value.url);
             } else {
                 const mediaImageTag = getMediaImageCellTag(value, this.servoyService);
                 if (mediaImageTag !== null) {

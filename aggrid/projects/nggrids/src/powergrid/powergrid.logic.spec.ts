@@ -435,6 +435,24 @@ describe('PowerGrid - logic', () => {
             component.__internalExpandedState.set(undefined);
             expect(() => component.removeRowExpandedState(['a'])).not.toThrow();
         });
+
+        it('ignores a __proto__ group value', () => {
+            const state = { a: {} };
+            component.__internalExpandedState.set(state);
+            component.removeRowExpandedState(['__proto__', 'toString']);
+            expect(typeof Object.prototype.toString).toBe('function');
+            expect(state).toEqual({ a: {} });
+        });
+    });
+
+    describe('addRowExpandedState with unsafe keys', () => {
+        it('does not pollute Object.prototype with a __proto__ group value', () => {
+            component.__internalExpandedState.set({});
+            component.addRowExpandedState(['__proto__', 'polluted']);
+            component.addRowExpandedState(['constructor', 'prototype']);
+            expect(({} as any).polluted).toBeUndefined();
+            expect(component.__internalExpandedState()).toEqual({});
+        });
     });
 });
 

@@ -19,6 +19,29 @@ export const GRID_EVENT_TYPES = {
 const MEDIA_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico'];
 
 /**
+ * Escapes a value so it can be put inside a double quoted html attribute. Cell values (and the
+ * urls derived from them) come from the data, a value like 'resources/fs/x" onerror="...".png'
+ * must not be able to break out of the src attribute of the generated <img> tag.
+ */
+export const escapeHtmlAttribute = (value: unknown): string => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+/**
+ * Returns the <img> tag the grids use to render an image cell, with the url escaped.
+ */
+export const getImageCellTag = (url: unknown): string => '<img class="ag-table-image-cell" src="' + escapeHtmlAttribute(url) + '">';
+
+/**
+ * Group keys of the expanded state are row group values, so they come from the data. These keys
+ * would walk into (and then write on) Object.prototype instead of creating a plain child node.
+ */
+export const isUnsafeObjectKey = (key: unknown): boolean => key === '__proto__' || key === 'constructor' || key === 'prototype';
+
+/**
  * If the given cell value is a string that references a Servoy media image - either a
  * 'media:///...' url or an already resolved 'resources/fs/...' url - this returns an
  * <img> tag that renders it. Returns null for any value that is not an image media string,
@@ -37,7 +60,7 @@ export const getMediaImageCellTag = (value: any, servoyService: ServoyPublicServ
     // calculation that the server already translated), only 'media:///...' needs resolving
     const url = value.indexOf('media:///') === 0 ? servoyService.generateMediaDownloadUrl(value) : value;
     if (!url) return null;
-    return '<img class="ag-table-image-cell" src="' + url + '">';
+    return getImageCellTag(url);
 };
 
 /**

@@ -172,6 +172,22 @@ describe('DataGrid - header/sizing/grouping (jsdom render)', () => {
             expect(grid.__internalExpandedState()).toEqual({ France: {} });
         });
 
+        it('does not pollute Object.prototype with a __proto__ group value', () => {
+            grid.__internalExpandedState.set({});
+            grid.addRowExpandedState(['__proto__', 'polluted']);
+            grid.addRowExpandedState(['constructor', 'prototype']);
+            expect(({} as any).polluted).toBeUndefined();
+            expect(grid.__internalExpandedState()).toEqual({});
+        });
+
+        it('removeRowExpandedState ignores a __proto__ group value', () => {
+            const state = { France: {} };
+            grid.__internalExpandedState.set(state);
+            grid.removeRowExpandedState(['__proto__', 'toString']);
+            expect(typeof Object.prototype.toString).toBe('function');
+            expect(state).toEqual({ France: {} });
+        });
+
         it('removeRowExpandedStateAtLevel clears a whole level', () => {
             grid.__internalExpandedState.set({ France: { Paris: {} }, Germany: {} });
             grid.removeRowExpandedStateAtLevel(0);
