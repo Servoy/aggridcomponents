@@ -1,1 +1,0 @@
-node_modules\.bin\protractor config.servoy.js
