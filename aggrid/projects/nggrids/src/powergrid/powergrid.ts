@@ -1917,7 +1917,9 @@ export class PowerGrid extends NGGridDirective {
         }
         let node = _internalExpandedState;
         for (let i = 0; i < groupKeys.length - 1; i++) {
-            let key = groupKeys[i];
+            const key = groupKeys[i];
+            // inline check: a '__proto__' key would make node Object.prototype and the delete below would alter it
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
             node = node[key];
 
             if (!node) {

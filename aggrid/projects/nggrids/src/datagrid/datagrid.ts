@@ -4527,6 +4527,8 @@ export class DataGrid extends NGGridDirective {
 		}
 		for (let i = 0; i < groupKeys.length - 1; i++) {
 			const key = groupKeys[i];
+			// inline check: a '__proto__' key would make node Object.prototype and the delete below would alter it
+			if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
 			node = node[key] as { [key: string]: unknown; }
 
 			if (!node) {
