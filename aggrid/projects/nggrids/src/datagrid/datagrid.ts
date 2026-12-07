@@ -3781,6 +3781,14 @@ export class DataGrid extends NGGridDirective {
 			return;
 		}
 		if (this.agGridOptions.rowSelection['mode'] === 'multiRow') {
+			const isPlainClick = this.selectionEvent && this.selectionEvent.type === 'click' && this.selectionEvent.event &&
+				!this.selectionEvent.event.ctrlKey && !this.selectionEvent.event.shiftKey;
+			if (isPlainClick) {
+				// a plain click replaces the whole selection, so older queued ctrl/shift clicks are superseded;
+				// replaying them later would re-add their rows/range to the selection of this plain click
+				this.multipleSelectionEvents = this.multipleSelectionEvents.filter(queued =>
+					!(queued && queued.type === 'click' && queued.event && (queued.event.ctrlKey || queued.event.shiftKey)));
+			}
 			this.multipleSelectionEvents.push(this.selectionEvent);
 			this.onMultipleSelectionChangedEx(e);
 		} else {
@@ -3899,11 +3907,16 @@ export class DataGrid extends NGGridDirective {
 						}
 					}
 
+					// setSelected fires more ag-grid selectionChanged events; they must not queue another copy of
+					// the latest (shared) user click, so hide it while the range is applied
+					const savedSelectionEvent = this.selectionEvent;
+					this.selectionEvent = null;
 					this.agGrid().api.forEachNode((node) => {
 						if (foundsetIndexes.indexOf(node.rowIndex) !== -1) {
 							if (!node.isSelected()) node.setSelected(true);
 						}
 					});
+					this.selectionEvent = savedSelectionEvent;
 				} else {	// ctrlKey pressed, include row in multiselect
 
 					const selectionIndex = foundsetIndexes.indexOf(selectionEvent.rowIndex);
@@ -4493,6 +4506,8 @@ export class DataGrid extends NGGridDirective {
 		if (changeEvent.foundsetDefinitionChanged || changeEvent.viewportRowsCompletelyChanged || changeEvent.fullValueChanged) {
 			this.log.debug(idRandom + ' - 2. Change foundset serverside');
 			this.log.debug('Foundset changed serverside ');
+			// queued user clicks refer to rows of the previous foundset content
+			this.multipleSelectionEvents.length = 0;
 
 			if (this.isTableGrouped()) {
 				// Foundset state is changed server side, shall refresh all groups to match new query criteria
