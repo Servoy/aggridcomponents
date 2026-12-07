@@ -908,3 +908,74 @@ describe('DataGrid - foundset multiSelect change re-applies the selection (SVY-2
         expect(selectedRowIndexesChangedSpy).not.toHaveBeenCalled();
     });
 });
+
+describe('DataGrid - queued multi select clicks (SVY-21919)', () => {
+    let component: DataGrid;
+    let requestSelectionUpdateSpy: any;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [ServoyPublicTestingModule, FormsModule, AgGridModule, DataGrid],
+            schemas: [NO_ERRORS_SCHEMA],
+            teardown: { destroyAfterEach: false }
+        }).compileComponents();
+
+        const fixture = TestBed.createComponent(DataGrid);
+        component = fixture.componentInstance;
+        fixture.componentRef.setInput('servoyApi', new ServoyApiTesting() as any);
+        requestSelectionUpdateSpy = vi.fn().mockReturnValue(new Promise(() => { /* pending server round trip */ }));
+        component.foundset = { foundset: { multiSelect: true, selectedRowIndexes: [0], requestSelectionUpdate: requestSelectionUpdateSpy } } as any;
+        component.agGridOptions = { rowSelection: { mode: 'multiRow' } } as any;
+        // a request is in flight, so queued events are not processed yet
+        component.requestSelectionPromises.push(Promise.resolve());
+    });
+
+    it('a plain click supersedes queued shift/ctrl clicks', () => {
+        const shiftClick = { type: 'click', event: { ctrlKey: false, shiftKey: true }, rowIndex: 3 };
+        const ctrlClick = { type: 'click', event: { ctrlKey: true, shiftKey: false }, rowIndex: 4 };
+        const plainClick = { type: 'click', event: { ctrlKey: false, shiftKey: false }, rowIndex: 5 };
+
+        component.selectionEvent = shiftClick;
+        component.onSelectionChanged({} as any);
+        component.selectionEvent = ctrlClick;
+        component.onSelectionChanged({} as any);
+        component.selectionEvent = plainClick;
+        component.onSelectionChanged({} as any);
+
+        expect(component.multipleSelectionEvents).toEqual([plainClick]);
+    });
+
+    it('keeps queued shift clicks when a later click is also modified', () => {
+        const shiftClick = { type: 'click', event: { ctrlKey: false, shiftKey: true }, rowIndex: 3 };
+        const ctrlClick = { type: 'click', event: { ctrlKey: true, shiftKey: false }, rowIndex: 5 };
+
+        component.selectionEvent = shiftClick;
+        component.onSelectionChanged({} as any);
+        component.selectionEvent = ctrlClick;
+        component.onSelectionChanged({} as any);
+
+        expect(component.multipleSelectionEvents).toEqual([shiftClick, ctrlClick]);
+    });
+
+    it('does not queue copies of the latest click while a shift range is applied', () => {
+        component.requestSelectionPromises.length = 0;
+        const shiftClick = { type: 'click', event: { ctrlKey: false, shiftKey: true }, rowIndex: 3 };
+        const laterPlainClick = { type: 'click', event: { ctrlKey: false, shiftKey: false }, rowIndex: 5 };
+        vi.spyOn(component, 'isTableGrouped').mockReturnValue(false);
+        vi.spyOn(component, 'selectedRowIndexesChanged').mockReturnValue(false);
+        const nodes = [0, 1, 2, 3].map(rowIndex => ({
+            rowIndex, isSelected: () => false,
+            // ag-grid reports a selectionChanged per node while the later click is the current selectionEvent
+            setSelected: () => component.onSelectionChanged({} as any)
+        }));
+        const api = new Proxy({ forEachNode: (cb: any) => nodes.forEach(cb) } as Record<string, any>, { get: (t, p: string) => (p in t ? t[p] : () => undefined) });
+        (component as any).agGrid = () => ({ api });
+
+        component.selectionEvent = laterPlainClick;
+        component.onSelectionChangedEx(shiftClick, {} as any);
+
+        // none of the setSelected-triggered events queued the later click
+        expect(component.multipleSelectionEvents.filter(e => e === laterPlainClick).length).toBe(0);
+        expect(component.selectionEvent).toBe(laterPlainClick);
+    });
+});
