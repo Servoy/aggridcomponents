@@ -113,6 +113,11 @@ export class SelectEditor extends EditorDirective {
         if(this.valuelistValuesDefer) {
             this.valuelistValuesDefer.promise.then((r) => {
                 this.createSelectOptions(r.valuelist, r.value);
+                // commit as soon as the user picks an option, so the value reaches the server
+                // before any click on a component outside the grid (does not depend on focus loss)
+                this.elementRef().nativeElement.addEventListener('change', () => {
+                    this.params.stopEditing();
+                });
                 setTimeout(() => {
                     this.elementRef().nativeElement.focus();
                     try {
