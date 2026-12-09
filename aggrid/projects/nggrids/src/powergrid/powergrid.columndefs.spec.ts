@@ -49,7 +49,8 @@ describe('PowerGrid - getColumnDefs mapping', () => {
         expect(def.headerName).toBe('Alpha');
         expect(def.field).toBe('cola');
         expect(def.colId).toBe('a');
-        expect(def.tooltipField).toBe('tip');
+        expect(def.tooltipField).toBeUndefined();
+        expect(def.tooltip({ data: { tip: 'hello' } })).toBe('hello');
     });
 
     it('adds the stringType cell class for a TEXT format column', () => {

@@ -465,7 +465,6 @@ export class DataGrid extends NGGridDirective {
 			context: {
 				componentParent: this
 			},
-			debug: false,
 			rowModelType: 'serverSide',
 			rowGroupPanelShow: 'onlyWhenGrouping', // TODO expose property,
 			onGridReady: (event) => {
@@ -1905,7 +1904,7 @@ export class DataGrid extends NGGridDirective {
 					//colDef.floatingFilterComponentParams = { suppressFilterButton : true};
 				}
 			}
-			colDef.tooltipValueGetter = (args: any) => this.getTooltip(args);
+			colDef.tooltip = (args: any) => this.getTooltip(args);
 
 			if (column.dndSourceDataprovider) {
 				colDef.dndSource = (params: DndSourceCallbackParams) => this.onRowDrag(params);
