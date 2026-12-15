@@ -1298,7 +1298,7 @@ export class PowerGrid extends NGGridDirective {
         //					expandAll: Expand all groups. Only shown if grouping by at least one column.
         //					contractAll: Contract all groups. Only shown if grouping by at least one column.
         //					toolPanel: Show the tool panel.
-        const powerGrid = params.context.componentParent;
+        const powerGrid: PowerGrid = params.context.componentParent;
         let items: any;
         if (powerGrid.agMainMenuItemsConfig && Object.keys(powerGrid.agMainMenuItemsConfig).length !== 0) {
             items = [];

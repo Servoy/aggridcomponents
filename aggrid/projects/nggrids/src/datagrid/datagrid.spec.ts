@@ -979,3 +979,176 @@ describe('DataGrid - queued multi select clicks (SVY-21919)', () => {
         expect(component.selectionEvent).toBe(laterPlainClick);
     });
 });
+
+describe('DataGrid - updateFoundsetRecord when onColumnDataChange returns false (SVY-21963)', () => {
+    let component: DataGrid;
+    let api: Record<string, ReturnType<typeof vi.fn>>;
+    let node: any;
+    let params: any;
+    let currentValue: unknown;
+    let editingCells: any[];
+
+    // the stub api intentionally has NO getValue: the removed AG Grid API must not be called
+    async function runUpdate(columnDataChangeResult: unknown) {
+        const result = Promise.resolve(columnDataChangeResult);
+        fixture.componentRef.setInput('onColumnDataChange', () => result);
+        component.updateFoundsetRecord(params);
+        await result;
+        await Promise.resolve();
+    }
+
+    let fixture: ReturnType<typeof TestBed.createComponent<DataGrid>>;
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [ServoyPublicTestingModule, FormsModule, AgGridModule, DataGrid],
+            schemas: [NO_ERRORS_SCHEMA],
+            teardown: { destroyAfterEach: false }
+        }).compileComponents();
+
+        fixture = TestBed.createComponent(DataGrid);
+        component = fixture.componentInstance;
+        fixture.componentRef.setInput('servoyApi', new ServoyApiTesting() as any);
+
+        currentValue = 'old';
+        editingCells = [];
+        node = { rowIndex: 2, setSelected: vi.fn() };
+        api = {
+            getCellValue: vi.fn(() => currentValue),
+            getEditingCells: vi.fn(() => editingCells),
+            stopEditing: vi.fn(),
+            startEditingCell: vi.fn(),
+            forEachNode: vi.fn()
+        };
+        // other api calls (from the grid lifecycle of the rendered fixture) are no-ops,
+        // except the removed getValue, which stays undefined so calling it throws a TypeError
+        const safeApi = new Proxy(api, {
+            get: (target, prop: string) => (prop in target ? target[prop] : prop === 'getValue' ? undefined : () => undefined)
+        });
+        Object.defineProperty(component, 'agGrid', { value: () => ({ api: safeApi }), configurable: true });
+
+        const foundsetManager = { isRoot: true, foundset: { viewPort: { startIndex: 0 } }, getRowIndex: () => 2 };
+        vi.spyOn(component, 'getFoundsetManagerByFoundsetUUID').mockReturnValue(foundsetManager as any);
+        vi.spyOn(component, 'getColumn').mockReturnValue({ dataprovider: { idForFoundset: 'x' } } as any);
+        vi.spyOn(component, 'getColumnIndex').mockReturnValue(0);
+        vi.spyOn(component, 'getFoundsetIndexFromEvent').mockReturnValue(2);
+        vi.spyOn(component, 'getRecord').mockReturnValue({} as any);
+        vi.spyOn(component, 'createJSEvent').mockReturnValue({} as any);
+        vi.spyOn(component, 'setTimeout').mockReturnValue(0 as any);
+        (component.servoyApi as any).apply = vi.fn();
+        component.isRenderedAndSelectionReady = true;
+
+        params = {
+            context: { componentParent: component },
+            node,
+            column: { colId: 'colA' },
+            colDef: { field: 'colA' },
+            data: { _svyFoundsetUUID: 'u' },
+            oldValue: 'old',
+            newValue: 'new'
+        };
+    });
+
+    it('reads the current cell value with getCellValue({colKey, rowNode}) without throwing', async () => {
+        await runUpdate(false);
+
+        expect(api.getCellValue).toHaveBeenCalledWith({ colKey: 'colA', rowNode: node });
+        expect(component.onColumnDataChangePromise).toBeNull();
+    });
+
+    it('resets invalidCellDataIndex when the current value equals oldValue', async () => {
+        currentValue = 'old';
+        component.invalidCellDataIndex = { rowIndex: 2, colKey: 'colA' };
+
+        await runUpdate(false);
+
+        expect(component.invalidCellDataIndex).toEqual({ rowIndex: -1, colKey: '' });
+    });
+
+    it('sets invalidCellDataIndex to the row and column when the current value differs from oldValue', async () => {
+        currentValue = 'new';
+
+        await runUpdate(false);
+
+        expect(component.invalidCellDataIndex).toEqual({ rowIndex: 2, colKey: 'colA' });
+    });
+
+    it('unwraps a realValue/displayValue object before comparing with oldValue', async () => {
+        currentValue = { realValue: 'old', displayValue: 'Old label' };
+        component.invalidCellDataIndex = { rowIndex: 2, colKey: 'colA' };
+
+        await runUpdate(false);
+
+        expect(component.invalidCellDataIndex).toEqual({ rowIndex: -1, colKey: '' });
+    });
+
+    it('sets invalid state when the unwrapped realValue differs from oldValue', async () => {
+        currentValue = { realValue: 'new', displayValue: 'New label' };
+
+        await runUpdate(false);
+
+        expect(component.invalidCellDataIndex).toEqual({ rowIndex: 2, colKey: 'colA' });
+    });
+
+    it('restarts editing on the edited cell when no cell is currently being edited', async () => {
+        editingCells = [];
+
+        await runUpdate(false);
+
+        expect(api.stopEditing).toHaveBeenCalledTimes(1);
+        expect(api.startEditingCell).toHaveBeenCalledWith({ rowIndex: 2, colKey: 'colA' });
+    });
+
+    it('restarts editing when a different column is being edited (uses EditingCellPosition.colId)', async () => {
+        editingCells = [{ rowIndex: 2, colId: 'colB' }];
+
+        await runUpdate(false);
+
+        expect(api.startEditingCell).toHaveBeenCalledWith({ rowIndex: 2, colKey: 'colA' });
+    });
+
+    it('restarts editing when a different row is being edited', async () => {
+        editingCells = [{ rowIndex: 5, colId: 'colA' }];
+
+        await runUpdate(false);
+
+        expect(api.stopEditing).toHaveBeenCalledTimes(1);
+        expect(api.startEditingCell).toHaveBeenCalledWith({ rowIndex: 2, colKey: 'colA' });
+    });
+
+    it('does not restart editing when the edited cell is already the current editing cell', async () => {
+        editingCells = [{ rowIndex: 2, colId: 'colA' }];
+
+        await runUpdate(false);
+
+        expect(api.stopEditing).not.toHaveBeenCalled();
+        expect(api.startEditingCell).not.toHaveBeenCalled();
+    });
+
+    it('does not restart editing when the grid is not rendered and selection ready', async () => {
+        component.isRenderedAndSelectionReady = false;
+
+        await runUpdate(false);
+
+        expect(api.startEditingCell).not.toHaveBeenCalled();
+    });
+
+    it('does not read the cell value and clears the invalid state when the handler resolves true', async () => {
+        component.invalidCellDataIndex = { rowIndex: 2, colKey: 'colA' };
+
+        await runUpdate(true);
+
+        expect(api.getCellValue).not.toHaveBeenCalled();
+        expect(component.invalidCellDataIndex).toEqual({ rowIndex: -1, colKey: '' });
+    });
+
+    it('restores a previous editing cell via its colId when the handler resolves true and editing was lost', async () => {
+        const previous = [{ rowIndex: 2, colId: 'colA' }];
+        let call = 0;
+        api['getEditingCells'].mockImplementation(() => (call++ === 0 ? previous : []));
+
+        await runUpdate(true);
+
+        expect(api.startEditingCell).toHaveBeenCalledWith({ rowIndex: 2, colKey: 'colA' });
+    });
+});
