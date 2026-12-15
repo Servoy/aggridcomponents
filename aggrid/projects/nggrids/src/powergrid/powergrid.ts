@@ -1,4 +1,4 @@
-import { GetRowIdParams, ColumnMenuTab, ColumnResizedEvent, ColDef, Column, IRowNode, IAggFunc, DisplayedColumnsChangedEvent } from 'ag-grid-community';
+import { GetRowIdParams, ColumnMenuTab, ColumnResizedEvent, ColDef, Column, IRowNode, IAggFunc, DisplayedColumnsChangedEvent, ICellRendererParams } from 'ag-grid-community';
 import { ChangeDetectorRef, Component, Inject, Renderer2, SecurityContext, SimpleChanges, DOCUMENT, input, output, signal } from '@angular/core';
 import { BaseCustomObject, FormattingService, ICustomArray, ServoyPublicService, PopupStateService } from '@servoy/public';
 import { LoggerFactory } from '@servoy/public';
@@ -1265,7 +1265,7 @@ export class PowerGrid extends NGGridDirective {
         //					expandAll: Expand all groups. Only shown if grouping by at least one column.
         //					contractAll: Contract all groups. Only shown if grouping by at least one column.
         //					toolPanel: Show the tool panel.
-        const powerGrid = params.context.componentParent;
+        const powerGrid: PowerGrid = params.context.componentParent;
         let items: any;
         if (powerGrid.agMainMenuItemsConfig && Object.keys(powerGrid.agMainMenuItemsConfig).length !== 0) {
             items = [];
@@ -2066,7 +2066,7 @@ export class PowerGrid extends NGGridDirective {
         }
     }
 
-    groupRowInnerRenderer(params: any) {
+    groupRowInnerRenderer(params: ICellRendererParams) {
         let label = '<span class="ag-group-label">' + params.node.key + '</span>';
         if (params.node.aggData) {
             let needsSeparator = false;
