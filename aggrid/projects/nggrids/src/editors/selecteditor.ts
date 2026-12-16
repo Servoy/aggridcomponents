@@ -24,7 +24,20 @@ export class SelectEditor extends EditorDirective {
         super();
     }
 
+    // true while an arrow key is held down; browsers fire 'change' on a closed select when browsing with the arrows,
+    // that must not commit the (intermediate) value and close the editor
+    private arrowKeyDown = false;
+
+    @HostListener('keyup', ['$event']) onKeyUp(e: KeyboardEvent) {
+        if (e.keyCode === 38 || e.keyCode === 40) {
+            this.arrowKeyDown = false;
+        }
+    }
+
     @HostListener('keydown', ['$event']) onKeyDown(e: KeyboardEvent) {
+        if (e.keyCode === 38 || e.keyCode === 40) {
+            this.arrowKeyDown = true;
+        }
         const isNavigationKey = e.keyCode === 38 || e.keyCode === 40 || e.keyCode === 13;
         if (isNavigationKey) {
             if(this.ngGrid.editNextCellOnEnter() && e.keyCode === 13) {
@@ -116,7 +129,10 @@ export class SelectEditor extends EditorDirective {
                 // commit as soon as the user picks an option, so the value reaches the server
                 // before any click on a component outside the grid (does not depend on focus loss)
                 this.elementRef().nativeElement.addEventListener('change', () => {
-                    this.params.stopEditing();
+                    // arrow key browsing does not commit; the value is committed on Enter, Tab or focus loss
+                    if (!this.arrowKeyDown) {
+                        this.params.stopEditing();
+                    }
                 });
                 setTimeout(() => {
                     this.elementRef().nativeElement.focus();
