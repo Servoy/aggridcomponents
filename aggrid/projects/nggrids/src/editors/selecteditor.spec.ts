@@ -211,7 +211,47 @@ describe('SelectEditor', () => {
             expect(createSpy).toHaveBeenCalledWith(list, 'One');
         });
     });
+
+    describe('commit on selection (SVY-21908)', () => {
+        let stopEditing: ReturnType<typeof vi.fn>;
+        let select: HTMLSelectElement;
+
+        function keyEvent(keyCode: number): any {
+            return { keyCode, preventDefault: vi.fn(), stopPropagation: vi.fn() };
+        }
+
+        beforeEach(async () => {
+            stopEditing = vi.fn();
+            const list = [{ realValue: 'a', displayValue: 'A' }, { realValue: 'b', displayValue: 'B' }];
+            ngGridMock.getValuelist.mockReturnValue({ filterList: vi.fn().mockReturnValue(subscribable(list)) });
+            ngGridMock.hasValuelistResolvedDisplayData.mockReturnValue(true);
+            component.agInit(makeParams({ value: 'A', stopEditing }));
+            fixture.detectChanges();
+            await component.valuelistValuesDefer.promise;
+            await Promise.resolve();
+            select = component.elementRef()!.nativeElement as HTMLSelectElement;
+        });
+
+        it('stops editing once when an option is picked', () => {
+            select.value = 'b';
+            select.dispatchEvent(new Event('change'));
+            expect(stopEditing).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not stop editing on a change caused by an arrow key', () => {
+            component.onKeyDown(keyEvent(40));
+            select.value = 'b';
+            select.dispatchEvent(new Event('change'));
+            component.onKeyUp(keyEvent(40));
+            expect(stopEditing).not.toHaveBeenCalled();
+        });
+
+        it('stops editing on a pick after the arrow key was released', () => {
+            component.onKeyDown(keyEvent(38));
+            component.onKeyUp(keyEvent(38));
+            select.value = 'b';
+            select.dispatchEvent(new Event('change'));
+            expect(stopEditing).toHaveBeenCalledTimes(1);
+        });
+    });
 });
-
-
-
