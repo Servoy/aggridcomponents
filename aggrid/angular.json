@@ -27,6 +27,7 @@
               "@popperjs/core",
               "@angular/cdk",
               "bootstrap",
+              "dompurify",
               "lodash-es"
             ]
           },

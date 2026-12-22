@@ -639,6 +639,7 @@ var svy_types = {
 
         /**
          * Tooltip text for the column header.
+         * The tooltip can contain html, which is sanitized (scripts, inline event handlers and javascript: urls are removed, styling is kept).
          */
         headerTooltip: null,
 
@@ -649,6 +650,7 @@ var svy_types = {
 
         /**
          * Tooltip text for the cell.
+         * The tooltip can contain html, which is sanitized (scripts, inline event handlers and javascript: urls are removed, styling is kept).
          */
         tooltip: null,
 
