@@ -26,6 +26,7 @@
     "@servoy/public": "2025.9.1",
     "ag-grid-angular": "35.0.1",
     "ag-grid-enterprise": "35.0.1",
+    "dompurify": "3.5.2",
     "lodash-es": "4.17.23",
     "luxon": "3.7.2",
     "rxjs": "7.8.2",
